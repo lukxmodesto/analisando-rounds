@@ -1,0 +1,56 @@
+[
+ {
+  "id": "2180",
+  "stage": "Red Bull Home Ground 2026",
+  "round": "Fase de grupos",
+  "date": "11/12/2026",
+  "teams": [
+   {
+    "name": "LOUD",
+    "short": "LOUD",
+    "country": "BR"
+   },
+   {
+    "name": "100 Thieves",
+    "short": "100T",
+    "country": "US"
+   }
+  ]
+ },
+ {
+  "id": "2176",
+  "stage": "Red Bull Home Ground 2026",
+  "round": "Fase de grupos",
+  "date": "10/12/2026",
+  "teams": [
+   {
+    "name": "LOUD",
+    "short": "LOUD",
+    "country": "BR"
+   },
+   {
+    "name": "Sentinels",
+    "short": "SEN",
+    "country": "US"
+   }
+  ]
+ },
+ {
+  "id": "754737",
+  "stage": "Valorant Champions 2026",
+  "round": "Grande final",
+  "date": "18/10/2026",
+  "teams": [
+   {
+    "name": "LOUD",
+    "short": "LOUD",
+    "country": "BR"
+   },
+   {
+    "name": "Team Vitality",
+    "short": "VIT",
+    "country": "FR"
+   }
+  ]
+ }
+]
