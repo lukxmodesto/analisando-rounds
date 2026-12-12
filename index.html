@@ -135,7 +135,7 @@ body.viewing #viewer{display:block}
 <style>
 .feed{position:fixed;right:clamp(14px,3vw,32px);top:76px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none;font-size:13px}
 .kf{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 8px;background:color-mix(in srgb,var(--c) 16%,#0e0f11e6);border-left:2px solid var(--c);border-radius:3px;white-space:nowrap}
-.kf.L{--c:var(--L)}.kf.V{--c:var(--V)}
+.kf.L{--c:var(--L)}.kf.V{--c:var(--V)}.kf.sp{--c:#ece9e2}
 .kf .tm{color:var(--mute);font-size:12px;width:30px}
 .kf .pp{display:flex;align-items:center;gap:6px;font-weight:600}
 .kf .pp.d{opacity:.7}
@@ -265,7 +265,7 @@ function makeViewer(G,M){
   const S=10,stage=$("stage"),cap=$("cap"),TC=["L","V"];
   const T0=G.teams[0],T1=G.teams[1],tname=x=>x==="L"?T0.name:T1.name;
   const PL=G.players.map(p=>({nm:p.name,ag:p.agent,tm:TC[p.team],c:p.team}));
-  const R=G.rounds.map(r=>{const ev={k:r.kills.map(k=>({t:k[0],ki:k[1],tm:PL[k[1]].tm,ku:k[2],kv:k[3],vi:k[4],u:k[5],v:k[6],w:k[7]||""})),p:r.plant,f:r.defuse,s:r.snaps.map(s=>({t:s[0],pl:s[1].map(q=>({i:q[0],tm:PL[q[0]].tm,u:q[1],v:q[2]}))}))};
+  const R=G.rounds.map(r=>{const ev={k:r.kills.map(k=>({t:k[0],ki:k[1],sp:k[7]==="Spike"||k[1]===k[4],tm:(k[7]==="Spike"||k[1]===k[4])?(PL[k[4]].tm==="L"?"V":"L"):PL[k[1]].tm,ku:k[2],kv:k[3],vi:k[4],u:k[5],v:k[6],w:k[7]||""})),p:r.plant,f:r.defuse,s:r.snaps.map(s=>({t:s[0],pl:s[1].map(q=>({i:q[0],tm:PL[q[0]].tm,u:q[1],v:q[2]}))}))};
     ev.k.sort((a,b)=>a.t-b.t);ev.s.sort((a,b)=>a.t-b.t);
     const last=Math.max(0,...ev.k.map(k=>k.t),ev.f?ev.f.t:0,ev.p?ev.p.t:0,...ev.s.map(s=>s.t));
     return{n:r.n,w:TC[r.win],type:r.type,atk:TC[r.atk],ev,last,Tr:last+70,site:ev.p?ev.p.site:null}});
@@ -312,7 +312,7 @@ function makeViewer(G,M){
 
   const stateAt=tt=>{const i=ri(tt),r=R[i],gt=tt>=N?r.Tr:gameT(tt);
     const ks=r.ev.k.filter(k=>k.t<=gt);
-    const deadL=ks.filter(k=>k.tm==="V").length,deadV=ks.filter(k=>k.tm==="L").length;
+    const deadL=new Set(ks.filter(k=>PL[k.vi].tm==="L").map(k=>k.vi)).size,deadV=new Set(ks.filter(k=>PL[k.vi].tm==="V").map(k=>k.vi)).size;
     const planted=r.ev.p&&r.ev.p.t<=gt&&!(r.ev.f&&r.ev.f.t<=gt)&&gt<=r.last+15;
     return{i,r,gt,ks,aL:Math.max(0,5-deadL),aV:Math.max(0,5-deadV),planted,over:gt>r.last+15}};
 
@@ -328,12 +328,13 @@ function makeViewer(G,M){
     if(Sx.over)txt=`${esc(tname(r.w))} vence por ${TYPE[r.type]||"eliminação"}.`;
     else if(r.ev.f&&r.ev.f.t<=Sx.gt)txt=`Spike desarmada no ${esc(r.site||"")}.`;
     else if(Sx.planted)txt=`Spike plantada no ${esc(r.site||"")} · ${Sx.aL} contra ${Sx.aV}`;
+    else if(kl&&kl.sp)txt=`<b>${esc(PL[kl.vi].nm)}</b> morre na explosão da spike · ${Sx.aL} contra ${Sx.aV}`;
     else if(kl)txt=`<b>${esc(PL[kl.ki].nm)}</b> elimina ${esc(PL[kl.vi].nm)} · ${Sx.aL} contra ${Sx.aV}`;
     else txt=`${esc(tname(r.atk))} no ataque`;
     if(txt!==lastKey){cap.innerHTML=txt;lastKey=txt}
     const fk=r.n+":"+Sx.ks.length;if(fk!==lastFeed){const grow=fk.split(":")[0]===lastFeed.split(":")[0];lastFeed=fk;
       const av=P=>`<span class="av ${P.tm}" title="${esc(P.ag)}">${esc(P.ag.slice(0,2).toUpperCase())}</span>`;
-      $("feed").innerHTML=Sx.ks.slice(-6).map((k,j,a)=>{const K=PL[k.ki],V=PL[k.vi];return `<div class="kf ${K.tm}${grow&&j===a.length-1?" new":""}"><span class="tm">${fmt(k.t)}</span><span class="pp">${av(K)}${esc(K.nm)}</span><span class="w">${k.w?esc(k.w)+" ":""}→</span><span class="pp d">${av(V)}${esc(V.nm)}</span></div>`}).join("")}}
+      $("feed").innerHTML=Sx.ks.slice(-6).map((k,j,a)=>{const K=PL[k.ki],V=PL[k.vi];return `<div class="kf ${k.sp?"sp":K.tm}${grow&&j===a.length-1?" new":""}"><span class="tm">${fmt(k.t)}</span>${k.sp?`<span class="pp">Spike</span><span class="w">→</span>`:`<span class="pp">${av(K)}${esc(K.nm)}</span><span class="w">${k.w?esc(k.w)+" ":""}→</span>`}<span class="pp d">${av(V)}${esc(V.nm)}</span></div>`}).join("")}}
 
   /* ---------- 3D ---------- */
   if(!window.THREE){$("load").textContent="Não foi possível carregar o 3D.";syncUI();return{close(){alive=false;roMom.disconnect()},key(){}}}
@@ -425,14 +426,14 @@ function makeViewer(G,M){
     pgeo.attributes.position.needsUpdate=true;pgeo.attributes.color.needsUpdate=true;sgeo.attributes.position.needsUpdate=true;sgeo.attributes.color.needsUpdate=true;fgeo.attributes.position.needsUpdate=true;fgeo.attributes.color.needsUpdate=true;
     ctr.update();ren.render(scene,cam);
     const w=stage.clientWidth,hh=stage.clientHeight,vis=new Set();
-    const hitters=new Set(Sx.ks.filter(kk=>Sx.gt-kk.t<22).map(kk=>kk.ki));
+    const hitters=new Set(Sx.ks.filter(kk=>!kk.sp&&Sx.gt-kk.t<22).map(kk=>kk.ki));
     const lab=[];pl.forEach(p=>{if(vis.has(p.i))return;vis.add(p.i);const s=scr((p.u-.5)*S,p.h,(p.v-.5)*S,w,hh),e=nmSp[p.i];if(!s){e.style.display="none";return}
       if(e.style.display!=="flex")e.style.display="flex";e.classList.toggle("dead",p.dy>=0);e.classList.toggle("hit",p.dy<0&&hitters.has(p.i));
       if(!e._w){e._w=e.offsetWidth||90;e._h=e.offsetHeight||34}lab.push({e,x:s[0],y:s[1]-14-e._h/2,w:e._w,h:e._h})});
     lab.sort((a,b)=>b.y-a.y);const placed=[];lab.forEach(L=>{let y=L.y,guard=0,hit;while(guard++<8&&(hit=placed.find(Q=>Math.abs(Q.x-L.x)<(Q.w+L.w)/2+4&&Math.abs(Q.y-y)<(Q.h+L.h)/2+2)))y=hit.y-(hit.h+L.h)/2-2;
       L.y=y;placed.push(L);L.e.style.transform=`translate(${L.x.toFixed(1)}px,${(y+L.h/2).toFixed(1)}px) translate(-50%,-100%)`});
     nmSp.forEach((e,i)=>{if(!vis.has(i))e.style.display="none"});
-    {let h="";Sx.ks.forEach(kk=>{const age=Sx.gt-kk.t;if(age>45)return;const a=scr((kk.ku-.5)*S,PH,(kk.kv-.5)*S,w,hh),b0=scr((kk.u-.5)*S,0.02,(kk.v-.5)*S,w,hh);if(!a||!b0)return;
+    {let h="";Sx.ks.forEach(kk=>{const age=Sx.gt-kk.t;if(age>45||kk.sp)return;const a=scr((kk.ku-.5)*S,PH,(kk.kv-.5)*S,w,hh),b0=scr((kk.u-.5)*S,0.02,(kk.v-.5)*S,w,hh);if(!a||!b0)return;
       const op=(1-sm(25,45,age)).toFixed(2),c=kk.tm==="L"?"#4fc3a1":"#f2a541",f=sm(0,5,age),b=[a[0]+(b0[0]-a[0])*f,a[1]+(b0[1]-a[1])*f];
       if(age<14)h+=`<circle cx="${b0[0].toFixed(1)}" cy="${b0[1].toFixed(1)}" r="${(6+age*2.6).toFixed(1)}" fill="none" stroke="${c}" stroke-width="2.5" opacity="${(1-age/14).toFixed(2)}"/>`;
       h+=`<g opacity="${op}"><line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah${kk.tm})"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="6" fill="none" stroke="${c}" stroke-width="2"/></g>`});
