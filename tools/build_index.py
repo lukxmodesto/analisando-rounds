@@ -29,7 +29,9 @@ def thumb_kills(game):
     out = []
     for r in game["rounds"]:
         for k in r["kills"]:
-            out.append([round(k[5], 3), round(k[6], 3), game["players"][k[1]]["team"]])
+            # morte na explosão da spike: conta para o time adversário de quem morreu
+            team = 1 - game["players"][k[4]]["team"] if k[7] == "Spike" else game["players"][k[1]]["team"]
+            out.append([round(k[5], 3), round(k[6], 3), team])
     return out
 
 
@@ -79,7 +81,9 @@ def main():
     def dkey(d):  # "dd/mm/aaaa" -> "aaaammdd" (mais recente primeiro)
         p = (d or "").split("/")
         return p[2] + p[1] + p[0] if len(p) == 3 else ""
-    out.sort(key=lambda s: dkey(s.get("date", "")), reverse=True)
+    # mesma data: vale a ordem de data/series.json (a primeira é a mais recente)
+    pos = {sid: n for n, sid in enumerate(meta)}
+    out.sort(key=lambda s: (dkey(s.get("date", "")), -pos.get(s["id"], len(pos))), reverse=True)
 
     event = a.evento or (games[0]["event"] if games else "Valorant")
     (DATA / "index.json").write_text(json.dumps({"event": {"name": event}, "series": out},

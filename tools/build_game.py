@@ -23,7 +23,9 @@ import argparse, json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-WIN = {"bombDefused": "d", "opponentEliminated": "e", "timeExpired": "t", "bombDetonated": "b"}
+WIN = {"bombDefused": "d", "opponentEliminated": "e", "timeExpired": "t", "bombDetonated": "b",
+       "bombExploded": "b", "spikeDetonated": "b", "detonate": "b", "detonated": "b"}
+SPIKE_TIMER = 450  # 45 s, em décimos de segundo (unidade do arquivo final)
 GUN_SLOTS = {"Primary", "Secondary", "Melee", None}
 
 
@@ -32,6 +34,18 @@ def team_arg(s):
     if len(p) != 4:
         raise argparse.ArgumentTypeError('use "nome,sigla,país,letra"')
     return {"name": p[0], "short": p[1], "country": p[2].upper(), "letter": p[3].upper()}
+
+
+def fix_type(R, players):
+    """O rib.gg nem sempre marca a explosão da spike: o round chega como eliminação.
+    Se o ataque venceu com a spike plantada e algum defensor ainda estava vivo na hora
+    da explosão (plant + 45 s), o round foi vencido por detonação."""
+    if R["type"] in ("d", "b") or R["win"] != R["atk"] or not R["plant"]:
+        return R["type"]
+    det = R["plant"]["t"] + SPIKE_TIMER
+    lose = 1 - R["win"]
+    dead = {k[4] for k in R["kills"] if k[7] != "Spike" and k[0] <= det + 5 and players[k[4]]["team"] == lose}
+    return "b" if len(dead) < 5 else R["type"]
 
 
 def main():
@@ -92,6 +106,8 @@ def main():
                     continue
                 ku, kv = uv(kp); vu, vv = uv(vp)
                 w = e.get("weapon") or ""
+                if e["actorId"] == e["targetId"] and not w:
+                    w = "Spike"  # morte na explosão da spike vem como "matou a si mesmo"
                 R["kills"].append([t, ix[e["actorId"]], ku, kv, ix[e["targetId"]], vu, vv, w])
             elif e["type"] == "snapshot" and e.get("pos"):
                 u, v = uv(e["pos"])
@@ -105,6 +121,7 @@ def main():
                 else:
                     R["defuse"] = ev
         R["kills"].sort(key=lambda k: k[0])
+        R["type"] = fix_type(R, players)
         R["snaps"] = [[t, list(p.values())] for t, p in sorted(snaps.items())]
         rounds.append(R)
 
